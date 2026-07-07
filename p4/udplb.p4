@@ -1102,9 +1102,9 @@ out bool tx_ready)
 	key = {
 	    ingress_lb_id : exact;
 	    meta_epoch : exact;
-	    calendar_slot : exact;
+	    calendar_slot : range;
 	}
-	size = 16384;
+	size = 4096;
     }
 
     //
