@@ -3,6 +3,7 @@
 
 #define NUM_LB_ID                         32
 #define NUM_LB_MBR                      1024  // # of total compute nodes that can be attached to the LB at one time
+#define NUM_SENDERS         (16 * NUM_LB_ID)
 
 // Temporarily operate in a compatibility mode where a miss in the L2 interface map simply
 // assigns the packet into L2 interface 0 with an undefined UC MAC, expecting the old control
@@ -1022,13 +1023,13 @@ out bool tx_ready)
     // IPSrcFilter
     //
 
-    bit<8> meta_src_id = 0;
+    bit<16> meta_src_id = 0;
 
     action allow_ip_src() {
 	// Nothing to do here, basically a no-op
     }
 
-    action allow_ip_src_with_id(bit<8>src_id) {
+    action allow_ip_src_with_id(bit<16>src_id) {
 	meta_src_id = src_id;
     }
 
@@ -1040,7 +1041,7 @@ out bool tx_ready)
 	    ingress_lb_id : exact;
 	    hdr.ipv4.srcAddr : exact;
 	}
-	size = 512;
+	size = NUM_SENDERS;
     }
 
     table ipv6_src_filter_table {
@@ -1051,7 +1052,7 @@ out bool tx_ready)
 	    ingress_lb_id : exact;
 	    hdr.ipv6.srcAddr : exact;
 	}
-	size = 512;
+	size = NUM_SENDERS;
     }
 
     //
@@ -1186,7 +1187,7 @@ out bool tx_ready)
     Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_tx_pkt_counter;
     Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.BYTES) mbr_tx_byte_counter;
 
-    Register<bit<64>, bit<8>>(256) src_tick;
+    Register<bit<64>, bit<16>>(NUM_SENDERS) src_tick;
 
     InternetChecksum() l3_cksum;
     InternetChecksum() l4_cksum;
