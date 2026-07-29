@@ -2,6 +2,7 @@
 #include <xsa.p4>
 
 #define NUM_LB_ID                         32
+#define NUM_LB_MBR                      1024  // # of total compute nodes that can be attached to the LB at one time
 
 // Temporarily operate in a compatibility mode where a miss in the L2 interface map simply
 // assigns the packet into L2 interface 0 with an undefined UC MAC, expecting the old control
@@ -1157,7 +1158,7 @@ out bool tx_ready)
 	    hdr.ethernet.etherType : exact;
 	    meta_member_id : exact;
 	}
-	size = 1024;
+	size = NUM_LB_MBR;
     }
 
     action drop_3() {
@@ -1177,13 +1178,13 @@ out bool tx_ready)
 #if INCLUDE_TTL_DECREMENT || INCLUDE_TTL_DECREMENT_BUG1 || INCLUDE_TTL_DECREMENT_BUG2
     Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_ttl_expired_pkt_counter;
 #endif
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.PACKETS) mbr_drop_soft_evicted_counter;
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.PACKETS) mbr_drop_deregistered_counter;
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.PACKETS) mbr_tx_pkt_counter;
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.BYTES) mbr_tx_byte_counter;
     Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_epoch_assign_miss_pkt_counter;
     Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_lb_calendar_miss_pkt_counter;
     Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_mbr_info_miss_pkt_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_soft_evicted_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_deregistered_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_tx_pkt_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.BYTES) mbr_tx_byte_counter;
 
     Register<bit<64>, bit<8>>(256) src_tick;
 
@@ -1392,12 +1393,12 @@ out bool tx_ready)
 
 	if (member_drop_reason == 1) {
 	    // Found an entry, but packet was dropped due to soft-eviction
-	    mbr_drop_soft_evicted_counter.count((bit<10>)meta_member_id);
+	    mbr_drop_soft_evicted_counter.count(meta_member_id);
 	    drop_3();
 	    return;
 	} else if (member_drop_reason == 2) {
 	    // Found an entry, but packet was dropped due to deregistered
-	    mbr_drop_deregistered_counter.count((bit<10>)meta_member_id);
+	    mbr_drop_deregistered_counter.count(meta_member_id);
 	    drop_3();
 	    return;
 	} else {
@@ -1506,8 +1507,8 @@ out bool tx_ready)
 	    }
 	}
 
-	mbr_tx_pkt_counter.count((bit<10>)meta_member_id);
-	mbr_tx_byte_counter.count((bit<10>)meta_member_id);
+	mbr_tx_pkt_counter.count(meta_member_id);
+	mbr_tx_byte_counter.count(meta_member_id);
 
 	ok = true;
 	tx_ready = true;
