@@ -1,6 +1,7 @@
 #include <core.p4>
 #include <xsa.p4>
 
+#define NUM_L2_IF                         16
 #define NUM_LB_ID                         32
 #define NUM_EPOCH_PER_LB                   4
 #define NUM_LB_MBR                      1024  // # of total compute nodes that can be attached to the LB at one time
@@ -477,7 +478,7 @@ out bool tx_ready)
 	key = {
 	    vlan_id : field_mask;
 	}
-	size = 17;  // 16 l2 sub interfaces + wildcard
+	size = NUM_L2_IF + 1;  // l2 sub interfaces + a wildcard entry
     }
 
     //
@@ -517,10 +518,10 @@ out bool tx_ready)
 #if !L2_IFACE_MAP_COMPAT_MODE
     Counter<bit<64>, bit<1>>(1, CounterType_t.PACKETS) l2_iface_drop_counter;
 #endif // L2_IFACE_MAP_COMPAT_MODE
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_iface_allow_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_iface_allow_counter;
 
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_dst_drop_counter;
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_dst_allow_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_dst_drop_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_dst_allow_counter;
 
     apply {
 	// Assign this packet to a layer 2 sub interface
@@ -539,7 +540,7 @@ out bool tx_ready)
 	}
 
 	// Silence uninit warnings but init to unlikely values
-	ingress_l2_iface_id = 15;
+	ingress_l2_iface_id = NUM_L2_IF - 1;
 	ingress_l2_iface_uc_mac = 0x000000_000000;
 
 	bool l2_iface_hit = l2_iface_table.apply().hit;
@@ -638,8 +639,8 @@ out bool tx_ready)
 	tx_ready = false;
     }
 
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_iface_drop_notip_counter;
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_iface_drop_badip_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_iface_drop_notip_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_iface_drop_badip_counter;
     Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_allow_counter;
 
 #if INCLUDE_ARP_PROC
