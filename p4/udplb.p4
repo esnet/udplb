@@ -3,6 +3,7 @@
 
 #define NUM_L2_IF                         16
 #define NUM_LB_ID                         32
+#define NUM_MACS_PER_IF      (3 + NUM_LB_ID)  // unicast + bcast + ipv6 all-nodes mcast + (NUM_LB_ID x sol-node multicast)
 #define NUM_EPOCH_PER_LB                   4
 #define NUM_LB_MBR                      1024  // # of total compute nodes that can be attached to the LB at one time
 #define NUM_SENDERS         (16 * NUM_LB_ID)
@@ -508,7 +509,7 @@ out bool tx_ready)
 	    ingress_l2_iface_id : field_mask;
 	    hdr.ethernet.dstAddr : exact;
 	}
-	size = 64;
+	size = NUM_MACS_PER_IF * NUM_L2_IF;
     }
 
     action drop_1() {
