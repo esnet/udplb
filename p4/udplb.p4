@@ -2,6 +2,7 @@
 #include <xsa.p4>
 
 #define NUM_LB_ID                         32
+#define NUM_EPOCH_PER_LB                   4
 #define NUM_LB_MBR                      1024  // # of total compute nodes that can be attached to the LB at one time
 #define NUM_SENDERS         (16 * NUM_LB_ID)
 
@@ -1085,7 +1086,7 @@ out bool tx_ready)
 	    ingress_lb_id : exact;
 	    tick : lpm;
 	}
-	size = 2048;
+	size = 32 * (NUM_EPOCH_PER_LB - 1) * NUM_LB_ID;  // the latest epoch is a single wildcard entry
     }
 
     //
@@ -1108,7 +1109,7 @@ out bool tx_ready)
 	    meta_epoch : exact;
 	    calendar_slot : range;
 	}
-	size = 4096;
+	size = NUM_EPOCH_PER_LB * NUM_LB_MBR;
     }
 
     //
