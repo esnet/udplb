@@ -1,8 +1,8 @@
 #include <core.p4>
 #include <xsa.p4>
 
-#define NUM_L2_IF                         16
 #define NUM_LB_ID                         32
+#define NUM_L2_IF                          8
 #define NUM_MACS_PER_IF      (3 + NUM_LB_ID)  // unicast + bcast + ipv6 all-nodes mcast + (NUM_LB_ID x sol-node multicast)
 #define NUM_IP_PER_LB_PER_IF               4  // ipv4 (unicast + arp) + ipv6 (unicast + solicited-node multicast)
 #define NUM_EPOCH_PER_LB                   4
