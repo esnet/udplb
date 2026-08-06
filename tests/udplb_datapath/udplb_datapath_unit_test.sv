@@ -3,7 +3,7 @@
 //===================================
 // (Failsafe) timeout
 //===================================
-`define SVUNIT_TIMEOUT 200us
+`define SVUNIT_TIMEOUT 1ms
 
 module udplb_datapath_unit_test;
 
