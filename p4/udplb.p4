@@ -1,6 +1,14 @@
 #include <core.p4>
 #include <xsa.p4>
 
+#define NUM_L2_IF                          8
+#define NUM_LB_ID                         64
+#define NUM_MACS_PER_IF      (3 + NUM_LB_ID)  // unicast + bcast + ipv6 all-nodes mcast + (NUM_LB_ID x sol-node multicast)
+#define NUM_IP_PER_LB_PER_IF               4  // ipv4 (unicast + arp) + ipv6 (unicast + solicited-node multicast)
+#define NUM_EPOCH_PER_LB                   4
+#define NUM_LB_MBR                      2048  // # of total compute nodes that can be attached to the LB at one time
+#define NUM_SENDERS         (16 * NUM_LB_ID)
+
 // Temporarily operate in a compatibility mode where a miss in the L2 interface map simply
 // assigns the packet into L2 interface 0 with an undefined UC MAC, expecting the old control
 // plane code to be unaware of multiple L2 interfaces, and also to assign the UC MAC in the MAC
@@ -472,7 +480,7 @@ out bool tx_ready)
 	key = {
 	    vlan_id : field_mask;
 	}
-	size = 17;  // 16 l2 sub interfaces + wildcard
+	size = NUM_L2_IF + 1;  // l2 sub interfaces + a wildcard entry
     }
 
     //
@@ -502,7 +510,7 @@ out bool tx_ready)
 	    ingress_l2_iface_id : field_mask;
 	    hdr.ethernet.dstAddr : exact;
 	}
-	size = 64;
+	size = NUM_MACS_PER_IF * NUM_L2_IF;
     }
 
     action drop_1() {
@@ -512,10 +520,10 @@ out bool tx_ready)
 #if !L2_IFACE_MAP_COMPAT_MODE
     Counter<bit<64>, bit<1>>(1, CounterType_t.PACKETS) l2_iface_drop_counter;
 #endif // L2_IFACE_MAP_COMPAT_MODE
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_iface_allow_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_iface_allow_counter;
 
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_dst_drop_counter;
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_dst_allow_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_dst_drop_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_dst_allow_counter;
 
     apply {
 	// Assign this packet to a layer 2 sub interface
@@ -534,7 +542,7 @@ out bool tx_ready)
 	}
 
 	// Silence uninit warnings but init to unlikely values
-	ingress_l2_iface_id = 15;
+	ingress_l2_iface_id = NUM_L2_IF - 1;
 	ingress_l2_iface_uc_mac = 0x000000_000000;
 
 	bool l2_iface_hit = l2_iface_table.apply().hit;
@@ -600,9 +608,9 @@ out bool tx_ready)
     // IPDstFilter
     //
 
-    action set_ip_sa(bit<128> ip_sa, bit<3> lb_id) {
+    action set_ip_sa(bit<128> ip_sa, bit<5> lb_id) {
 	ingress_l3_iface_uc_ip = ip_sa;
-	ingress_lb_id = 5w0 ++ lb_id;
+	ingress_lb_id = 3w0 ++ lb_id;
     }
 
     table ip_dst_filter_table {
@@ -614,7 +622,7 @@ out bool tx_ready)
 	    hdr.ethernet.etherType : exact;
 	    meta_ip_da : exact;
 	}
-	size = 64;
+	size = NUM_IP_PER_LB_PER_IF * NUM_LB_ID * NUM_L2_IF;
     }
 
     action drop_2() {
@@ -633,48 +641,48 @@ out bool tx_ready)
 	tx_ready = false;
     }
 
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_iface_drop_notip_counter;
-    Counter<bit<64>, bit<4>>(16, CounterType_t.PACKETS) l2_iface_drop_badip_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_allow_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_iface_drop_notip_counter;
+    Counter<bit<64>, bit<4>>(NUM_L2_IF, CounterType_t.PACKETS) l2_iface_drop_badip_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_allow_counter;
 
 #if INCLUDE_ARP_PROC
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_arp_ok;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_arp_tpa_nomatch;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_arp_ok;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_arp_tpa_nomatch;
 #endif
 
 #if INCLUDE_ICMPV4_PROC
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_unhandled;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_echo_ok;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_echo_dst_nomatch;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_unhandled;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_echo_ok;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_echo_dst_nomatch;
 
 #if INCLUDE_ICMPV4_DEST_UNREACH_PROC
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_net; // Code 0
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_host; // Code 1
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_port; // Code 3
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_frag_needed; // Code 4
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_net_unknown; // Code 6
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_host_unknown; // Code 7
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_host_prohibited; // Code 10
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_other;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_net; // Code 0
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_host; // Code 1
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_port; // Code 3
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_frag_needed; // Code 4
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_net_unknown; // Code 6
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_host_unknown; // Code 7
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_host_prohibited; // Code 10
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv4_dest_unreach_other;
 #endif // INCLUDE_ICMPV4_DEST_UNREACH_PROC
 #endif // INCLUDE_ICMPV4_PROC
 
 #if INCLUDE_ICMPV6_PROC
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv6_unhandled;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv6_unhandled;
 
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv6_echo_ok;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv6_echo_ok;
 
 #if INCLUDE_ICMPV6_DEST_UNREACH_PROC
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_net;  // Code 0
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_host_prohibited; // Code 1
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_host; // Code 2
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_port; // Code 4
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_other;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_net;  // Code 0
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_host_prohibited; // Code 1
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_host; // Code 2
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_port; // Code 4
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_icmpv6_dest_unreach_other;
 #endif // INCLUDE_ICMPV6_DEST_UNREACH_PROC
 
 #if INCLUDE_ICMPV6_ND_PROC
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_ipv6nd_neigh_sol_ok;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) l3_ipv6nd_neigh_sol_target_nomatch;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_ipv6nd_neigh_sol_ok;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) l3_ipv6nd_neigh_sol_target_nomatch;
 #endif // INCLUDE_ICMPV6_ND_PROC
 #endif // INCLUDE_ICMPV6_PROC
 
@@ -684,7 +692,7 @@ out bool tx_ready)
 
     apply {
 	// Silence uninit warnings but init to unlikely values
-	ingress_lb_id = 15;
+	ingress_lb_id = NUM_LB_ID-1;
 	ingress_l3_iface_uc_ip = 128w0;
 
 	if (!hdr.ipv4.isValid() &&
@@ -1019,13 +1027,13 @@ out bool tx_ready)
     // IPSrcFilter
     //
 
-    bit<8> meta_src_id = 0;
+    bit<16> meta_src_id = 0;
 
     action allow_ip_src() {
 	// Nothing to do here, basically a no-op
     }
 
-    action allow_ip_src_with_id(bit<8>src_id) {
+    action allow_ip_src_with_id(bit<16>src_id) {
 	meta_src_id = src_id;
     }
 
@@ -1037,7 +1045,7 @@ out bool tx_ready)
 	    ingress_lb_id : exact;
 	    hdr.ipv4.srcAddr : exact;
 	}
-	size = 256;
+	size = NUM_SENDERS;
     }
 
     table ipv6_src_filter_table {
@@ -1048,7 +1056,7 @@ out bool tx_ready)
 	    ingress_lb_id : exact;
 	    hdr.ipv6.srcAddr : exact;
 	}
-	size = 256;
+	size = NUM_SENDERS;
     }
 
     //
@@ -1081,7 +1089,7 @@ out bool tx_ready)
 	    ingress_lb_id : exact;
 	    tick : lpm;
 	}
-	size = 1024;
+	size = 32 * (NUM_EPOCH_PER_LB - 1) * NUM_LB_ID;  // the latest epoch is a single wildcard entry
     }
 
     //
@@ -1102,9 +1110,9 @@ out bool tx_ready)
 	key = {
 	    ingress_lb_id : exact;
 	    meta_epoch : exact;
-	    calendar_slot : exact;
+	    calendar_slot : range;
 	}
-	size = 16384;
+	size = NUM_EPOCH_PER_LB * NUM_LB_MBR;
     }
 
     //
@@ -1155,7 +1163,7 @@ out bool tx_ready)
 	    hdr.ethernet.etherType : exact;
 	    meta_member_id : exact;
 	}
-	size = 1024;
+	size = NUM_LB_MBR;
     }
 
     action drop_3() {
@@ -1164,26 +1172,26 @@ out bool tx_ready)
 	tx_ready = false;
     }
 
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_rx_pkt_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.BYTES) lb_rx_byte_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_blocked_src_pkt_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_not_ip_pkt_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_no_udplb_hdr_pkt_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_rx_v2_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_rx_v3_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_bad_udplb_version_pkt_counter;
-#if INCLUDE_TTL_DECREMENT
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_ttl_expired_pkt_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_rx_pkt_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.BYTES) lb_rx_byte_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_blocked_src_pkt_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_not_ip_pkt_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_no_udplb_hdr_pkt_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_rx_v2_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_rx_v3_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_bad_udplb_version_pkt_counter;
+#if INCLUDE_TTL_DECREMENT || INCLUDE_TTL_DECREMENT_BUG1 || INCLUDE_TTL_DECREMENT_BUG2
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_ttl_expired_pkt_counter;
 #endif
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_epoch_assign_miss_pkt_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_lb_calendar_miss_pkt_counter;
-    Counter<bit<64>, bit<8>>(16, CounterType_t.PACKETS) lb_drop_mbr_info_miss_pkt_counter;
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.PACKETS) mbr_drop_soft_evicted_counter;
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.PACKETS) mbr_drop_deregistered_counter;
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.PACKETS) mbr_tx_pkt_counter;
-    Counter<bit<64>, bit<10>>(1024, CounterType_t.BYTES) mbr_tx_byte_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_epoch_assign_miss_pkt_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_lb_calendar_miss_pkt_counter;
+    Counter<bit<64>, bit<8>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_mbr_info_miss_pkt_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_soft_evicted_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_deregistered_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_tx_pkt_counter;
+    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.BYTES) mbr_tx_byte_counter;
 
-    Register<bit<64>, bit<8>>(256) src_tick;
+    Register<bit<64>, bit<16>>(NUM_SENDERS) src_tick;
 
     InternetChecksum() l3_cksum;
     InternetChecksum() l4_cksum;
@@ -1390,12 +1398,12 @@ out bool tx_ready)
 
 	if (member_drop_reason == 1) {
 	    // Found an entry, but packet was dropped due to soft-eviction
-	    mbr_drop_soft_evicted_counter.count((bit<10>)meta_member_id);
+	    mbr_drop_soft_evicted_counter.count(meta_member_id);
 	    drop_3();
 	    return;
 	} else if (member_drop_reason == 2) {
 	    // Found an entry, but packet was dropped due to deregistered
-	    mbr_drop_deregistered_counter.count((bit<10>)meta_member_id);
+	    mbr_drop_deregistered_counter.count(meta_member_id);
 	    drop_3();
 	    return;
 	} else {
@@ -1504,8 +1512,8 @@ out bool tx_ready)
 	    }
 	}
 
-	mbr_tx_pkt_counter.count((bit<10>)meta_member_id);
-	mbr_tx_byte_counter.count((bit<10>)meta_member_id);
+	mbr_tx_pkt_counter.count(meta_member_id);
+	mbr_tx_byte_counter.count(meta_member_id);
 
 	ok = true;
 	tx_ready = true;
