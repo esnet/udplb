@@ -3,11 +3,17 @@
 
 #define NUM_L2_IF                          8
 #define NUM_LB_ID                         64
+#define LB_ID_WIDTH                        6  // number of bits used to hold indexes for NUM_LB_IDS
 #define NUM_MACS_PER_IF      (3 + NUM_LB_ID)  // unicast + bcast + ipv6 all-nodes mcast + (NUM_LB_ID x sol-node multicast)
 #define NUM_IP_PER_LB_PER_IF               4  // ipv4 (unicast + arp) + ipv6 (unicast + solicited-node multicast)
 #define NUM_EPOCH_PER_LB                   4
 #define NUM_LB_MBR                      2048  // # of total compute nodes that can be attached to the LB at one time
 #define NUM_SENDERS         (16 * NUM_LB_ID)
+
+// Confirm that the requested NUM_LB_ID indexes will all fit within the defined LB_ID_WIDTH bit field width
+#if (1 << LB_ID_WIDTH) < NUM_LB_ID
+#error LB_ID_WIDTH is insufficient to fit request number of NUM_LB_ID
+#endif
 
 // Temporarily operate in a compatibility mode where a miss in the L2 interface map simply
 // assigns the packet into L2 interface 0 with an undefined UC MAC, expecting the old control
@@ -608,9 +614,9 @@ out bool tx_ready)
     // IPDstFilter
     //
 
-    action set_ip_sa(bit<128> ip_sa, bit<5> lb_id) {
+    action set_ip_sa(bit<128> ip_sa, bit<LB_ID_WIDTH> lb_id) {
 	ingress_l3_iface_uc_ip = ip_sa;
-	ingress_lb_id = 3w0 ++ lb_id;
+	ingress_lb_id = (bit<(8-LB_ID_WIDTH)>)0 ++ lb_id;
     }
 
     table ip_dst_filter_table {
