@@ -7,12 +7,18 @@
 #define NUM_MACS_PER_IF      (3 + NUM_LB_ID)  // unicast + bcast + ipv6 all-nodes mcast + (NUM_LB_ID x sol-node multicast)
 #define NUM_IP_PER_LB_PER_IF               4  // ipv4 (unicast + arp) + ipv6 (unicast + solicited-node multicast)
 #define NUM_EPOCH_PER_LB                   4
+#define EPOCH_ID_WIDTH                     2  // number of bits used to hold indexes for NUM_EPOCH_PER_LB
 #define NUM_LB_MBR                      2048  // # of total compute nodes that can be attached to the LB at one time
 #define NUM_SENDERS         (16 * NUM_LB_ID)
 
 // Confirm that the requested NUM_LB_ID indexes will all fit within the defined LB_ID_WIDTH bit field width
 #if (1 << LB_ID_WIDTH) < NUM_LB_ID
 #error LB_ID_WIDTH is insufficient to fit request number of NUM_LB_ID
+#endif
+
+// Confirm that the requested NUM_LB_ID indexes will all fit within the defined LB_ID_WIDTH bit field width
+#if (1 << EPOCH_ID_WIDTH) < NUM_EPOCH_PER_LB
+#error EPOCH_ID_WIDTH is insufficient to fit request number of NUM_EPOCH_PER_LB
 #endif
 
 // Temporarily operate in a compatibility mode where a miss in the L2 interface map simply
@@ -1070,17 +1076,17 @@ out bool tx_ready)
     //
 
     bit<64> tick = 0;
-    bit<32> meta_epoch = 0;
+    bit<EPOCH_ID_WIDTH> meta_epoch = 0;
     bit<5> meta_slot_select_bit_cnt = 0;
     bit<16> meta_slot_select_xor = 0;
 
-    action do_assign_epoch(bit<32> epoch) {
+    action do_assign_epoch(bit<EPOCH_ID_WIDTH> epoch) {
 	meta_epoch = epoch;
 	meta_slot_select_bit_cnt = 9;
 	meta_slot_select_xor = 0;
     }
 
-    action do_assign_epoch_with_slot_sel_opts(bit<32> epoch, bit<5> slot_select_bit_cnt, bit<16> slot_select_xor) {
+    action do_assign_epoch_with_slot_sel_opts(bit<EPOCH_ID_WIDTH> epoch, bit<5> slot_select_bit_cnt, bit<16> slot_select_xor) {
 	meta_epoch = epoch;
 	meta_slot_select_bit_cnt = slot_select_bit_cnt;
 	meta_slot_select_xor = slot_select_xor;
