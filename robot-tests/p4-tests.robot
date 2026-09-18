@@ -1627,8 +1627,11 @@ Per Suite Setup
     LB AddEpoch                 1  0   15  0
     LB AddEpoch                 1  16  31  1
     LB SetCalendarSlotRange     1  0  10  10  0
+    LB SetCalendarSlotRange     1  0  15  16  0
     LB SetCalendarSlotRange     1  1  511  511  0
     LB SetMemberInfoIPv4        1  0  ${LB1_MBR0_MAC}  ${LB1_MBR0_IPV4}  19522  0  True
+    LB SetCalendarSlotRange     1  1  512  65534  0
+    LB SetCalendarSlotRange     1  1  65535  65535  0
     LB SetMemberInfoIPv6        1  0  ${LB1_MBR0_MAC}  ${LB1_MBR0_IPV6}  19522  0  True
 
     P4 Counter Reset All

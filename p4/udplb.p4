@@ -1122,6 +1122,7 @@ out bool tx_ready)
 	key = {
 	    ingress_lb_id : exact;
 	    meta_epoch : exact;
+	    calendar_slot : lpm;
 	    calendar_slot : range;
 	}
 	size = NUM_EPOCH_PER_LB * NUM_LB_MBR;
