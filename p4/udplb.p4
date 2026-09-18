@@ -7,7 +7,7 @@
 #define NUM_MACS_PER_IF      (3 + NUM_LB_ID)  // unicast + bcast + ipv6 all-nodes mcast + (NUM_LB_ID x sol-node multicast)
 #define NUM_IP_PER_LB_PER_IF               4  // ipv4 (unicast + arp) + ipv6 (unicast + solicited-node multicast)
 #define NUM_EPOCH_PER_LB                   4
-#define EPOCH_ID_WIDTH                     2  // number of bits used to hold indexes for NUM_EPOCH_PER_LB
+#define EPOCH_ID_WIDTH                     3  // number of bits used to hold indexes for NUM_EPOCH_PER_LB
 #define NUM_LB_MBR                      2048  // # of total compute nodes that can be attached to the LB at one time
 #define LB_MBR_WIDTH                      11  // number of bits used to hold indexes for NUM_LB_MBR
 #define NUM_SENDERS         (16 * NUM_LB_ID)
