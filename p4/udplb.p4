@@ -9,6 +9,7 @@
 #define NUM_EPOCH_PER_LB                   4
 #define EPOCH_ID_WIDTH                     2  // number of bits used to hold indexes for NUM_EPOCH_PER_LB
 #define NUM_LB_MBR                      2048  // # of total compute nodes that can be attached to the LB at one time
+#define LB_MBR_WIDTH                      11  // number of bits used to hold indexes for NUM_LB_MBR
 #define NUM_SENDERS         (16 * NUM_LB_ID)
 
 // Confirm that the requested NUM_LB_ID indexes will all fit within the defined LB_ID_WIDTH bit field width
@@ -19,6 +20,11 @@
 // Confirm that the requested NUM_LB_ID indexes will all fit within the defined LB_ID_WIDTH bit field width
 #if (1 << EPOCH_ID_WIDTH) < NUM_EPOCH_PER_LB
 #error EPOCH_ID_WIDTH is insufficient to fit request number of NUM_EPOCH_PER_LB
+#endif
+
+// Confirm that the requested NUM_LB_MBR indexes will all fit within the defined LB_MBR_WIDTH bit field width
+#if (1 << LB_MBR_WIDTH) < NUM_LB_MBR
+#error LB_MBR_WIDTH is insufficient to fit request number of NUM_LB_MBR
 #endif
 
 // Temporarily operate in a compatibility mode where a miss in the L2 interface map simply
@@ -1109,9 +1115,9 @@ out bool tx_ready)
     //
 
     bit<16> calendar_slot = 0;
-    bit<16> meta_member_id = 0;
+    bit<LB_MBR_WIDTH> meta_member_id = 0;
 
-    action do_assign_member(bit<16> member_id) {
+    action do_assign_member(bit<LB_MBR_WIDTH> member_id) {
 	meta_member_id = member_id;
     }
 
@@ -1199,10 +1205,10 @@ out bool tx_ready)
     Counter<bit<64>, bit<LB_ID_WIDTH>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_epoch_assign_miss_pkt_counter;
     Counter<bit<64>, bit<LB_ID_WIDTH>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_lb_calendar_miss_pkt_counter;
     Counter<bit<64>, bit<LB_ID_WIDTH>>(NUM_LB_ID, CounterType_t.PACKETS) lb_drop_mbr_info_miss_pkt_counter;
-    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_soft_evicted_counter;
-    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_deregistered_counter;
-    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_tx_pkt_counter;
-    Counter<bit<64>, bit<16>>(NUM_LB_MBR, CounterType_t.BYTES) mbr_tx_byte_counter;
+    Counter<bit<64>, bit<LB_MBR_WIDTH>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_soft_evicted_counter;
+    Counter<bit<64>, bit<LB_MBR_WIDTH>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_drop_deregistered_counter;
+    Counter<bit<64>, bit<LB_MBR_WIDTH>>(NUM_LB_MBR, CounterType_t.PACKETS) mbr_tx_pkt_counter;
+    Counter<bit<64>, bit<LB_MBR_WIDTH>>(NUM_LB_MBR, CounterType_t.BYTES) mbr_tx_byte_counter;
 
     Register<bit<64>, bit<16>>(NUM_SENDERS) src_tick;
 
