@@ -1379,7 +1379,7 @@ out bool tx_ready)
 	}
 
 	// The number of significant bits for the calendar lookup can vary dynamically by epoch
-	bit<16> slot_select_mask = (bit<16>)(((bit<16>)1 << meta_slot_select_bit_cnt)-1);
+	bit<16> slot_select_mask = (bit<16>)(((bit<17>)1 << meta_slot_select_bit_cnt)-1);
 
 	// Pick the calendar slot for this packet
 	calendar_slot = (slot_select ^ meta_slot_select_xor) & slot_select_mask;
