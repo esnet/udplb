@@ -2,14 +2,15 @@
 #include <xsa.p4>
 
 #define NUM_L2_IF                          8
-#define NUM_LB_ID                         64
-#define LB_ID_WIDTH                        6  // number of bits used to hold indexes for NUM_LB_IDS
+#define NUM_LB_ID                         16
+#define LB_ID_WIDTH                        4  // number of bits used to hold indexes for NUM_LB_IDS
 #define NUM_MACS_PER_IF      (3 + NUM_LB_ID)  // unicast + bcast + ipv6 all-nodes mcast + (NUM_LB_ID x sol-node multicast)
 #define NUM_IP_PER_LB_PER_IF               4  // ipv4 (unicast + arp) + ipv6 (unicast + solicited-node multicast)
 #define NUM_EPOCH_PER_LB                   4
+#define NUM_SLOTS_PER_EPOCH              512
 #define EPOCH_ID_WIDTH                     3  // number of bits used to hold indexes for NUM_EPOCH_PER_LB
-#define NUM_LB_MBR                      2048  // # of total compute nodes that can be attached to the LB at one time
-#define LB_MBR_WIDTH                      11  // number of bits used to hold indexes for NUM_LB_MBR
+#define NUM_LB_MBR                       512  // # of total compute nodes that can be attached to the LB at one time
+#define LB_MBR_WIDTH                       9  // number of bits used to hold indexes for NUM_LB_MBR
 #define NUM_SENDERS         (16 * NUM_LB_ID)
 
 // Confirm that the requested NUM_LB_ID indexes will all fit within the defined LB_ID_WIDTH bit field width
@@ -1128,10 +1129,9 @@ out bool tx_ready)
 	key = {
 	    ingress_lb_id : exact;
 	    meta_epoch : exact;
-	    calendar_slot : lpm;
-	    calendar_slot : range;
+	    calendar_slot : exact;
 	}
-	size = NUM_EPOCH_PER_LB * NUM_LB_MBR;
+	size = NUM_LB_ID * NUM_EPOCH_PER_LB * NUM_SLOTS_PER_EPOCH;
     }
 
     //

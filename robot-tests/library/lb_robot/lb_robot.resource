@@ -84,17 +84,9 @@ LB AddEpochWithSlotSelOpts
 
 LB SetCalendarSlotRange
     [Arguments]  ${lb_id}  ${epoch}  ${slot_min}  ${slot_max}  ${member_id}
-    # Find the narrowest mask that entirly contains both slot_min and slot_max
-    # * Compute the xor of min/max to find all the bits that differ
-    # * Walk from msb -> lsb to find the highest set bit
-    ${diff}=  Set Variable  ${ ${slot_min} ^ ${slot_max} }
-    ${bit}=  Set Variable  0x8000
-    FOR  ${l}  IN RANGE  16  -1  -1
-      IF  ${diff} & ${bit}  BREAK
-      ${bit}=  Set Variable  ${bit} >> 1
+    FOR  ${slot}  IN RANGE  ${slot_min}  ${slot_max}+1
+        P4 Cmd  table_add load_balance_calendar_table do_assign_member ${lb_id} ${epoch} ${slot} => ${member_id}
     END
-    ${mask_len}=  Set Variable  ${16 - ${l}}
-    P4 Cmd  table_add load_balance_calendar_table do_assign_member ${lb_id} ${epoch} ${slot_min}/${mask_len} ${slot_min}->${slot_max} => ${member_id} 0
 
 LB SetMemberInfoIPv4
     [Arguments]  ${lb_id}  ${member_id}  ${mac_dst}  ${ipv4_dst}  ${udp_base}  ${port_select_bit_cnt}  ${keep_lb_header}
