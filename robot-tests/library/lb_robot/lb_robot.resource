@@ -84,7 +84,9 @@ LB AddEpochWithSlotSelOpts
 
 LB SetCalendarSlotRange
     [Arguments]  ${lb_id}  ${epoch}  ${slot_min}  ${slot_max}  ${member_id}
-    P4 Cmd  table_add load_balance_calendar_table do_assign_member ${lb_id} ${epoch} ${slot_min}->${slot_max} => ${member_id} 0
+    FOR  ${slot}  IN RANGE  ${slot_min}  ${slot_max}+1
+        P4 Cmd  table_add load_balance_calendar_table do_assign_member ${lb_id} ${epoch} ${slot} => ${member_id}
+    END
 
 LB SetMemberInfoIPv4
     [Arguments]  ${lb_id}  ${member_id}  ${mac_dst}  ${ipv4_dst}  ${udp_base}  ${port_select_bit_cnt}  ${keep_lb_header}
